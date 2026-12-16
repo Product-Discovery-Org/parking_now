@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>지금주차해</title>
+<link rel="stylesheet" href="./style.css">
+<main>
+  <header><strong><b>P</b> 지금주차해</strong><span id="label"></span></header>
+  <h1>가까운 주차장</h1>
+  <div class="tools"><span id="location">광장시장 기준 · 위치 확인 중</span><button id="refresh">↻ 새로고침</button></div>
+  <form id="placeForm">
+    <label>내 위치 직접 입력<input type="search" id="placeQuery" placeholder="예) 서울역 또는 세종대로 110" maxlength="100" autocomplete="off" required></label>
+    <button>위치 검색</button>
+  </form>
+  <p>검색을 누르면 입력한 주소나 장소명이 카카오에 전송됩니다.</p>
+  <p id="placeStatus" role="status"></p>
+  <div id="places"></div>
+  <input type="search" id="search" placeholder="동·도로명 또는 주차장 이름" aria-label="주차장 검색">
+  <p id="counts"></p>
+  <section id="results" aria-live="polite"></section>
+  <button id="more" hidden>더 보기</button>
+  <aside>서울 25개 자치구를 조회합니다. 시설 정보만 있는 곳은 일반 차량 이용 가능 여부를 확인하세요. 공단 자료는 갱신 시각이 없어 빈자리와 추천에 사용하지 않습니다. 표시한 빈자리는 서울시 시영주차장 총면수에서 현재 주차 대수를 뺀 값이며 운영 여부는 별도 확인하세요. 실제 현황과 5분 이상 차이 날 수 있습니다. 거리는 직선 기준이며 길찾기는 카카오맵에서 열립니다.<br>출처 · 서울 열린데이터광장 시영주차장 실시간 주차대수, 공영주차장 안내, 서울시 실시간 도시데이터, 한국교통안전공단 주차장 현황·실시간 정보, 전국주차장정보표준데이터</aside>
+  <details id="coverage" hidden><summary>출처별 수신 내역</summary><p id="feeds"></p></details>
+</main>
+<script src="./parking.js"></script>
+<script src="./live.js"></script>
+<script src="./app.js"></script>
+</html>
