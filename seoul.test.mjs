@@ -61,6 +61,7 @@ test('공단 현황의 마지막 일부 누락은 표시하고 실시간의 불�
 
 test('첫 조회는 서울시 선응답 후 공단 통합 결과로 전환한다',async()=>{
   let resume
+  let background
   const gate=new Promise(resolve=>{resume=resolve})
   const read=reader('key',{tsKey:'test'},async url=>{
     if (url.includes('citydata')) return Response.json({CITYDATA:{PRK_STTS:[]}})
@@ -70,11 +71,27 @@ test('첫 조회는 서울시 선응답 후 공단 통합 결과로 전환한다
     }
     await gate
     return Response.json({pageNo:1,resultCode:0,totalCount:0})
-  })
+  }, task=>{background=task})
   assert.equal(JSON.parse((await read()).json).pending,true)
+  assert.ok(background instanceof Promise)
   resume()
-  await new Promise(resolve=>setImmediate(resolve))
+  await background
   const full=JSON.parse((await read()).json)
   assert.equal(full.pending,undefined)
   assert.equal(full.sources.filter(s=>s.api===status && s.ok).length,25)
+})
+
+test('서울시 선응답이 실패하면 진행 중인 공단 통합 결과를 공유한다',async()=>{
+  let liveCalls=0
+  const read=reader('key',{tsKey:'test'},async url=>{
+    if (new URL(url).hostname==='openapi.seoul.go.kr') throw Error('서울시 조회 실패')
+    if (url.includes(live)) liveCalls++
+    return Response.json({pageNo:1,resultCode:0,totalCount:0})
+  })
+  const [a,b]=await Promise.all([read(),read()])
+  assert.equal(a,b)
+  const full=JSON.parse(a.json)
+  assert.equal(full.pending,undefined)
+  assert.equal(full.sources.filter(s=>s.api===status && s.ok).length,25)
+  assert.equal(liveCalls,1)
 })

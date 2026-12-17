@@ -24,6 +24,14 @@ test('공단 ID 병합과 중복 제거, 시각 없는 공단 수치는 서울�
     assert.equal(recommend(rows,market,now+301000,lots).available.length,0)
   }
 })
+test('실시간 수치가 있어도 한 시설에 공단 후보가 둘이면 연결하지 않는다',()=>{
+  const second={...facility,prk_center_id:'1-2',prk_plce_entrc_la:'37.5725'}
+  const {lots,rows,sources}=combine([facility,second],[reading,{...reading,prk_center_id:second.prk_center_id}])
+  assert.equal(sources.find(s=>s.api===status).ambiguous,2)
+  assert.equal(sources.find(s=>s.api===live).linked,0)
+  assert.equal(lots.find(l=>l.id==='jongmyo').tsLinked,undefined)
+  assert.equal(rows.jongmyo,undefined)
+})
 test('공단 단독·수치 오류·상충·미매칭·주소 오류에 빈자리와 길찾기 추천 없음',()=>{
   const f={...facility,prk_plce_nm:'새 시설'}
   for(const [values,reason] of [[[reading],'갱신 시각 미제공'],[[{...reading,pkfc_ParkingLots_total:'0'}],'잔여면 수치 오류'],

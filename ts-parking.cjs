@@ -95,7 +95,7 @@ function linkTS(area, results, sources, lots, rows, identity) {
   // 동일 시설로 판단한 여러 공단 ID 중 실시간 연결이 있는 ID를 우선한다.
   candidates.sort((a,b)=>Number(readings.has(b.id))-Number(readings.has(a.id)))
   for (const {id,name,point,target,key,address} of candidates) {
-    if (target && matches.get(target) !== 1 && !readings.has(id)) { sources[s].ambiguous++; continue }
+    if (target && matches.get(target) !== 1) { sources[s].ambiguous++; continue }
     if ((!target && existing.get(key)?.some(l=>distance(l.point,point)<=60)) || target?.tsLinked) {
       sources[s].merged++
       continue

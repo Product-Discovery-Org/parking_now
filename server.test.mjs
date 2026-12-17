@@ -183,3 +183,35 @@ test('동일 시설의 구획 수신 순서가 바뀌어도 거리와 대표 좌
   assert.deepEqual(read(points),read(points.toReversed()))
   assert.deepEqual(read(points).at(-1).point,[37.57,127.001])
 })
+
+test('일부 출처가 실패하면 기존 카드를 유지하고 복구까지 다시 읽는다',async()=>{
+  const html = readFileSync('index.html','utf8')
+  const els = Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(([,id])=>[id,{}]))
+  const timers = []
+  const sampleRows = {jongmyo:{spaces:3,updated:Date.now()}}
+  const responses = [
+    {rows:sampleRows,sources:[{api:'PrkSttusInfo',area:'종로구',ok:false}]},
+    new Error('temporary'),
+    {rows:sampleRows,sources:[{api:'PrkSttusInfo',area:'종로구',ok:true,received:1,linked:1,added:0}]}
+  ]
+  const context = vm.createContext({
+    read:async()=>{const data=responses.shift(); if(data instanceof Error) throw data; return data},
+    document:{getElementById:id=>els[id],addEventListener(){}},
+    navigator:{},setInterval(){},setTimeout:(fn,delay)=>timers.push({fn,delay})
+  })
+  vm.runInContext(readFileSync('parking.js','utf8'),context)
+  vm.runInContext("const source={label:'서울시 제공',read}",context)
+  vm.runInContext(readFileSync('app.js','utf8'),context)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.match(els.counts.textContent,/조회 실패 1건/)
+  const cards = els.results.innerHTML
+  for (let i=0;i<2;i++) {
+    const {fn,delay} = timers.shift()
+    assert.equal(delay,31000)
+    fn()
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.equal(els.results.innerHTML,cards)
+  }
+  assert.doesNotMatch(els.counts.textContent,/조회 실패/)
+  assert.equal(timers.length,0)
+})

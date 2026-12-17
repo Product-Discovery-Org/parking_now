@@ -3,3 +3,6 @@
 .local.pem
 .browser-test/
 local-*.pem
+dist/
+node_modules/
+.vercel/

@@ -6,10 +6,21 @@ const read=()=>new Promise((resolve,reject)=>{
   const start=performance.now()
   get('https://127.0.0.1:'+(process.env.PORT||8181)+'/api/parking',
     {ca:readFileSync(process.env.TLS_CERT||'.local.pem')},res=>{
+      res.on('error',reject)
       let data=''
       res.setEncoding('utf8')
       res.on('data',s=>data+=s)
-      res.on('end',()=>resolve({data:JSON.parse(data),ms:Math.round(performance.now()-start)}))
+      res.on('end',()=>{
+        try {
+          if (res.statusCode!==200) throw Error('조회 실패 (HTTP '+res.statusCode+')')
+          let payload
+          try { payload=JSON.parse(data) } catch { throw Error('잘못된 JSON 응답') }
+          if (!Array.isArray(payload?.lots) || !Array.isArray(payload.sources) ||
+              !payload.rows || typeof payload.rows!=='object' || Array.isArray(payload.rows))
+            throw Error('잘못된 주차장 응답')
+          resolve({data:payload,ms:Math.round(performance.now()-start)})
+        } catch (error) { reject(error) }
+      })
     }).on('error',reject)
 })
 ;(async()=>{
@@ -18,8 +29,8 @@ const read=()=>new Promise((resolve,reject)=>{
     await new Promise(resolve=>setTimeout(resolve,5000))
     result=await read()
   }
-  const {data:{lots,rows,sources},ms}=result
-  if (lots.length<1000 || !sources.some(s=>s.api==='PrkSttusInfo')) throw Error('수집 중')
+  const {data:{lots,rows,sources,pending},ms}=result
+  if (pending) throw Error('수집 중')
   const warm=await read()
   const now=Date.now()
   assert.equal(new Set(lots.map(l=>l.id)).size,lots.length)
@@ -38,7 +49,7 @@ const read=()=>new Promise((resolve,reject)=>{
   function line(name,v) {
     const [n,l,valid,sl,s,tl,t,std,f,m,d]=v
     const pair=(a,b)=>b==null?'–':a+'/'+b
-    console.log('|'+[name,n,l,(100*l/n).toFixed(2)+'%',valid,pair(sl,s),pair(tl,t),std??'–',f??'–',m,d].join('|')+'|')
+    console.log('|'+[name,n,l,n?(100*l/n).toFixed(2)+'%':'–',valid,pair(sl,s),pair(tl,t),std??'–',f??'–',m,d].join('|')+'|')
   }
   for (const area of districts) {
     const group=lots.filter(l=>l.district===area)
@@ -64,4 +75,4 @@ const read=()=>new Promise((resolve,reject)=>{
   }
   line('합계',totals)
   console.log('\n통합 ID 중복 0건. 원천 행과 통합 수는 이름·좌표 누락, 구획 중복, 출처 간 병합 등으로 차이가 난다.')
-})().catch(e=>{console.error(e.name,e.code);process.exitCode=1})
+})().catch(e=>{console.error('감사 실패',e.code||e.message);process.exitCode=1})

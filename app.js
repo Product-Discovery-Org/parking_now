@@ -80,14 +80,13 @@ function render() {
   if (html !== lastHtml) { results.innerHTML = html; lastHtml = html }
 }
 let lastHtml
-async function refresh(background=false) {
+async function refresh(retries=6, background=false) {
   const id = ++request
   if (!background) { loading = true; render() }
   try {
     const next = await source.read()
     if (id !== request) return
     pending = !!next.pending
-    if (pending) setTimeout(()=>{ if (id===request) refresh(true) },10000)
     rows = next.rows ?? next
     lots = next.lots ?? facilities
     feeds = next.sources ?? []
@@ -96,10 +95,18 @@ async function refresh(background=false) {
     failed = false
   } catch {
     if (id !== request) return
-    rows = {}
-    failed = true
+    if (!background) {
+      rows = {}
+      feeds = []
+      pending = false
+      failed = true
+    }
   }
   loading = false
+  if (retries > 0 && (pending || feeds.some(feed=>!feed.ok))) {
+    // 일부 실패는 서버의 30초 통합 캐시가 만료된 뒤 다시 조회한다.
+    setTimeout(()=>{ if (id===request) refresh(retries-1, true) },pending ? 10000 : 31000)
+  } else pending = false
   render()
 }
 

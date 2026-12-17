@@ -45,7 +45,7 @@ function tlsOptions() {
   return { key: pem, cert: pem }
 }
 
-function reader(key,options,get=fetch) {
+function reader(key,options,get=fetch,waitUntil) {
   const cached = facilityCache(30000)
   const config = {...options,tsCache:facilityCache(3900000),staticCache:facilityCache(3900000),
     liveCache:facilityCache(30000),tsLiveCache:facilityCache(300000)}
@@ -61,15 +61,19 @@ function reader(key,options,get=fetch) {
       if (!warming) {
         config.tsCache = facilityCache(3900000)
         config.staticCache = facilityCache(3900000)
-        warming = readParking(key,get,config).then(()=>{
+        warming = readParking(key,get,config).then(data=>{
           nextWarmup = Date.now()+3600000
+          return encode(data)
         }).finally(()=>{warming=null})
         warming.catch(()=>{})
       }
+      const full = warming
+      waitUntil?.(full.catch(()=>{}))
       const early = await cached('early',async()=>encode({
         ...await readParking(key,get,{...config,tsKey:null,standardKey:null}),pending:true
-      }))
-      if (Date.now()>=nextWarmup) return early
+      })).catch(()=>null)
+      if (early && Date.now()>=nextWarmup) return early
+      return cached('city',()=>full)
     }
     return cached('city',async()=>encode(await readParking(key,get,config)))
   }
